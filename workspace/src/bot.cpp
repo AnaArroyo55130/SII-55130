@@ -32,22 +32,25 @@ int main(int argc,char* argv[])
 
 	while(1)
 	{
+		
 		float yEsfera = dat->esfera.centro.y;
 		float yRaqueta = dat->raqueta1.y1; 
 		
 		usleep(25000);
 		// X3 Completar la lógica
-		if (yEsfera > yRaqueta){ 	
+		if (yEsfera > yRaqueta + 0.15f){ 	
 			dat->accion=1; //subir
 			}
-		else if (yEsfera < yRaqueta){
+		else if (yEsfera < yRaqueta - 0.15f){
 			dat->accion=-1; //bajar
 			}
 		else{
 			dat->accion=0; //quieta
 			}
 			
+			
 		// dat->jugador, por ejemplo, accede al identificador del jugador
 	}
+	
 	return 0;
 }

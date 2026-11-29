@@ -26,10 +26,14 @@ CMundo::CMundo()
 
 CMundo::~CMundo()
 {
-
+  	if (memoria != NULL && memoria != MAP_FAILED) {
+		munmap(memoria, sizeof(DatosMemCompartida));
+	}
+	
   	if (fd_estado >=0) close(fd_estado);
   	if(fd_teclas >=0) close (fd_teclas);
   	unlink("/tmp/fifo_teclas");
+  	
 }
 
 void CMundo::InitGL()
@@ -123,84 +127,55 @@ void CMundo::OnDraw()
 
 void CMundo::OnTimer(int value)
 {	
-/*
-	jugador1.Mueve(0.025f);
-	jugador2.Mueve(0.025f);
-	esfera.Mueve(0.025f);
-	int i;
-	for(i=0;i<paredes.size();i++)
-	{
-		paredes[i].Rebota(esfera);
-		paredes[i].Rebota(jugador1);
-		paredes[i].Rebota(jugador2);
-	}
-
-	jugador1.Rebota(esfera);
-	jugador2.Rebota(esfera);
-	if(fondo_izq.Rebota(esfera))
-	{
-		esfera.centro.x=0;
-		esfera.centro.y=rand()/(float)RAND_MAX;
-		esfera.velocidad.x=2+2*rand()/(float)RAND_MAX;
-		esfera.velocidad.y=2+2*rand()/(float)RAND_MAX;
-		puntos2++;
-		char mensaje[100];
-		sprintf(mensaje, "Jugador 2 marca 1 punto, lleva un total de %d puntos.\n", puntos2);
-		//write(fd_FIFO, mensaje, strlen(mensaje));
-	}
-
-	if(fondo_dcho.Rebota(esfera))
-	{
-		esfera.centro.x=0;
-		esfera.centro.y=rand()/(float)RAND_MAX;
-		esfera.velocidad.x=-2-2*rand()/(float)RAND_MAX;
-		esfera.velocidad.y=-2-2*rand()/(float)RAND_MAX;
-		puntos1++;
-		char mensaje[100];
-		sprintf(mensaje, "Jugador 1 marca 1 punto, lleva un total de %d puntos.\n", puntos1);
-		//write(fd_FIFO, mensaje, strlen(mensaje));
-	}
-	
-	if (puntos1>= 3)
-	{
-	  printf("Ha ganado el jugador 1\n");
-	  exit(0);
-	}
-	
-	if (puntos2>= 3)
-	{
-	  printf("Ha ganado el jugador 2\n");
-	  exit(0);
-	}
-	
-	//Actualizar datos compartidos
-	/*memoria->esfera=esfera;
-	memoria->raqueta1=jugador1;
-	
-	//Ejecutar accion bot
-	if(memoria->accion==1)
-	{
-		jugador1.y1 +=0.1;
-		jugador1.y2 +=0.1;
-	}
-	else if (memoria->accion==-1)
-	{
-		jugador1.y1 -=0.1;
-		jugador1.y2 -=0.1;
-	}*/
-	
-
-	char cad[200];
 	if (fd_estado >= 0) {
-    		ssize_t leidos;
-    		while ((leidos = read(fd_estado, cad, sizeof(cad) - 1)) > 0) {
-        		cad[leidos] = '\0';
-        		sscanf(cad, "%f %f %f %f %f %f %f %f %f %f %d %d", &esfera.centro.x, &esfera.centro.y, &jugador1.x1, &jugador1.y1, &jugador1.x2, &jugador1.y2, &jugador2.x1, &jugador2.y1, &jugador2.x2, &jugador2.y2, &puntos1, &puntos2);
-    }
-}
+		static char buf_estado[1024] = {0};
+		char cad[200];
+		ssize_t leidos;
+		bool hay_datos = false;
 
+		while ((leidos = read(fd_estado, cad, sizeof(cad) - 1)) > 0) {
+			cad[leidos] = '\0';
+			strncat(buf_estado, cad, sizeof(buf_estado) - strlen(buf_estado) - 1);
 
-	
+			char* salto;
+			while ((salto = strchr(buf_estado, '\n')) != NULL) {
+				*salto = '\0';
+				if (strlen(buf_estado) > 0) {
+					hay_datos = true;
+					sscanf(buf_estado, "%f %f %f %f %f %f %f %f %f %f %d %d",
+					       &esfera.centro.x, &esfera.centro.y,
+					       &jugador1.x1, &jugador1.y1, &jugador1.x2, &jugador1.y2,
+					       &jugador2.x1, &jugador2.y1, &jugador2.x2, &jugador2.y2,
+					       &puntos1, &puntos2);
+				}
+				memmove(buf_estado, salto + 1, strlen(salto + 1) + 1);
+			}
+		}
+
+		if (memoria != NULL && memoria != MAP_FAILED && hay_datos) {
+			memoria->esfera = esfera;
+			memoria->raqueta1 = jugador1;
+		}
+	}
+
+	if (memoria != NULL && memoria != MAP_FAILED && fd_teclas >= 0) {
+		static int ultima_accion = 0;
+		if (memoria->accion != ultima_accion) {
+			ultima_accion = memoria->accion;
+			char tecla = 0;
+			if (memoria->accion == 1) {
+				tecla = 'w';
+			} else if (memoria->accion == -1) {
+				tecla = 's';
+			}
+
+			if (tecla != 0) {
+				char cad_bot[16];
+				int n_bot = sprintf(cad_bot, "%c", tecla);
+				write(fd_teclas, cad_bot, n_bot);
+			}
+		}
+	}	
 }
 
 void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
@@ -257,11 +232,14 @@ void CMundo::Init()
 	//tuberia FIFO
 	//fd_FIFO = open("FIFO", O_WRONLY);
 	
-	/*int fd = open("/tmp/fichero_memoria", O_RDWR |O_CREAT, 0666);
-	ftruncate(fd, sizeof(DatosMemCompartida));
-	memoria = (DatosMemCompartida*)mmap(NULL, sizeof(DatosMemCompartida), PROT_READ |PROT_WRITE, MAP_SHARED, fd, 0);
-	close(fd);
-	*/
+	int fd_mem = open("/tmp/fichero_memoria", O_RDWR | O_CREAT, 0666);
+	if (fd_mem >= 0) {
+		ftruncate(fd_mem, sizeof(DatosMemCompartida));
+		memoria = (DatosMemCompartida*)mmap(NULL, sizeof(DatosMemCompartida),
+		                                     PROT_READ | PROT_WRITE, MAP_SHARED,
+		                                     fd_mem, 0);
+		close(fd_mem);
+	}
 	
 	//tuberia servidor -> cliente solo lectura no bloqueante
 	fd_estado=open("/tmp/fifo_estado", O_RDONLY | O_NONBLOCK);
