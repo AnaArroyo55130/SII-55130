@@ -1,6 +1,6 @@
-/home/sii/Ana55130/SII-55130/workspace/build/CMakeFiles/servidor.dir
-/home/sii/Ana55130/SII-55130/workspace/build/CMakeFiles/cliente.dir
-/home/sii/Ana55130/SII-55130/workspace/build/CMakeFiles/logger.dir
-/home/sii/Ana55130/SII-55130/workspace/build/CMakeFiles/bot.dir
-/home/sii/Ana55130/SII-55130/workspace/build/CMakeFiles/edit_cache.dir
-/home/sii/Ana55130/SII-55130/workspace/build/CMakeFiles/rebuild_cache.dir
+/home/upm/Ana55130/SII-55130/workspace/build/CMakeFiles/edit_cache.dir
+/home/upm/Ana55130/SII-55130/workspace/build/CMakeFiles/rebuild_cache.dir
+/home/upm/Ana55130/SII-55130/workspace/build/CMakeFiles/bot.dir
+/home/upm/Ana55130/SII-55130/workspace/build/CMakeFiles/logger.dir
+/home/upm/Ana55130/SII-55130/workspace/build/CMakeFiles/cliente.dir
+/home/upm/Ana55130/SII-55130/workspace/build/CMakeFiles/servidor.dir

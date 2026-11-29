@@ -14,7 +14,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <cstdio>
-
+#include <errno.h>
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -27,10 +27,10 @@ CMundo::CMundo()
 
 CMundo::~CMundo()
 {
-  close(fd_FIFO);
-  if (fd_estado >=0) close(fd_estado);
-  if(fd_teclas >=0) close (fd_teclas);
-  unlink("/tmp/fifo_estado");
+
+  	if (fd_estado >=0) close(fd_estado);
+  	if(fd_teclas >=0) close (fd_teclas);
+  	unlink("/tmp/fifo_estado");
 }
 
 void CMundo::InitGL()
@@ -124,9 +124,28 @@ void CMundo::OnDraw()
 
 void CMundo::OnTimer(int value)
 {	
+	
+	// Leer tecla enviada por cliente
+	char tecla_cad[16];
+	if (fd_teclas >= 0) {
+		ssize_t n_leidos = read(fd_teclas, tecla_cad, sizeof(tecla_cad) - 1);
+		if (n_leidos > 0) {
+			tecla_cad[n_leidos] = '\0';
+			unsigned char key;
+			if (sscanf(tecla_cad, "%c", &key) == 1) {
+				if (key == 's') jugador1.velocidad.y = -4;
+				if (key == 'w') jugador1.velocidad.y = 4;
+				if (key == 'l') jugador2.velocidad.y = -4;
+				if (key == 'o') jugador2.velocidad.y = 4;
+			}
+		}
+	}
+	
+	//Mover
 	jugador1.Mueve(0.025f);
 	jugador2.Mueve(0.025f);
 	esfera.Mueve(0.025f);
+	
 	int i;
 	for(i=0;i<paredes.size();i++)
 	{
@@ -137,6 +156,7 @@ void CMundo::OnTimer(int value)
 
 	jugador1.Rebota(esfera);
 	jugador2.Rebota(esfera);
+	
 	if(fondo_izq.Rebota(esfera))
 	{
 		esfera.centro.x=0;
@@ -146,7 +166,7 @@ void CMundo::OnTimer(int value)
 		puntos2++;
 		char mensaje[100];
 		sprintf(mensaje, "Jugador 2 marca 1 punto, lleva un total de %d puntos.\n", puntos2);
-		write(fd_FIFO, mensaje, strlen(mensaje));
+		//write(fd_FIFO, mensaje, strlen(mensaje));
 	}
 
 	if(fondo_dcho.Rebota(esfera))
@@ -158,7 +178,7 @@ void CMundo::OnTimer(int value)
 		puntos1++;
 		char mensaje[100];
 		sprintf(mensaje, "Jugador 1 marca 1 punto, lleva un total de %d puntos.\n", puntos1);
-		write(fd_FIFO, mensaje, strlen(mensaje));
+		//write(fd_FIFO, mensaje, strlen(mensaje));
 	}
 	
 	if (puntos1>= 3)
@@ -174,7 +194,7 @@ void CMundo::OnTimer(int value)
 	}
 	
 	//Actualizar datos compartidos
-	memoria->esfera=esfera;
+	/*memoria->esfera=esfera;
 	memoria->raqueta1=jugador1;
 	
 	//Ejecutar accion bot
@@ -190,20 +210,24 @@ void CMundo::OnTimer(int value)
 	}
 	
 	char tecla_cad[16];
-	if(fd_teclas >=0 && read(fd_teclas, tecla_cad, sizeof(tecla_cad)-1)>0)
-	{
-	        unsigned char key;
-	        if(sscanf(tecla_cad, "%c", &key)==1)
-	        {
-	              if(key=='s') jugador1.velocidad.y = -4;
-	              if(key=='w') jugador1.velocidad.y = 4;
-	              if(key=='l') jugador1.velocidad.y = -4;
-	              if(key=='o') jugador1.velocidad.y = 4;
-	        }
-	}
+	if (fd_teclas >= 0) {
+		ssize_t n_leidos = read(fd_teclas, tecla_cad, sizeof(tecla_cad) - 1);
+		if (n_leidos > 0) {
+			tecla_cad[n_leidos] = '\0';
+			unsigned char key;
+			if (sscanf(tecla_cad, "%c", &key) == 1) {
+				if (key == 's') jugador1.velocidad.y = -4;
+				if (key == 'w') jugador1.velocidad.y = 4;
+				if (key == 'l') jugador2.velocidad.y = -4;
+				if (key == 'o') jugador2.velocidad.y = 4;
+			}
+		}
+	}*/
 	
+	//enviar a cliente
 	char cad[200];
 	int n= sprintf(cad, "%f %f %f %f %f %f %f %f %f %f %d %d\n", esfera.centro.x, esfera.centro.y,jugador1.x1, jugador1.y1, jugador1.x2, jugador1.y2,jugador2.x1, jugador2.y1, jugador2.x2, jugador2.y2, puntos1, puntos2);
+	
 	if(fd_estado >=0 && n>0)
 	{
 	  write (fd_estado, cad, n);
@@ -264,14 +288,18 @@ void CMundo::Init()
 	//memoria = (DatosMemCompartida*)mmap(NULL, sizeof(DatosMemCompartida), PROT_READ |PROT_WRITE, MAP_SHARED, fd, 0);
 	//close(fd);
 	
-	unlink("fifo_estado");
+	
+	//tuberia servidor -> cliente Escritura
+	unlink("/tmp/fifo_estado");
 	mkfifo("/tmp/fifo_estado", 0666);
-	fd_estado=open("/tmp/fifo_estado", O_WRONLY);
-	
-	
-	unlink("fifo_teclas");
+
+	//tuberia cliente -> servidor Lectura no bloqueante
+	unlink("/tmp/fifo_teclas");
 	mkfifo("/tmp/fifo_teclas", 0666);
-	fd_estado=open("/tmp/fifo_teclas", O_WRONLY | O_NONBLOCK);
+
+	fd_estado = open("/tmp/fifo_estado", O_WRONLY);
+	fd_teclas = open("/tmp/fifo_teclas", O_RDONLY | O_NONBLOCK);
+
 }
 
 

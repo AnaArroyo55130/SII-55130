@@ -1,7 +1,5 @@
 file(REMOVE_RECURSE
-  "CMakeFiles/bot.dir/link.d"
   "CMakeFiles/bot.dir/src/bot.cpp.o"
-  "CMakeFiles/bot.dir/src/bot.cpp.o.d"
   "bot"
   "bot.pdb"
 )
