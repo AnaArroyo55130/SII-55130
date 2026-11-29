@@ -11,23 +11,26 @@ int main(int argc, char **argv) {
     char buffer[1024];
 
     // borrar FIFO por si existiera previamente
-    unlink("FIFO");
+    unlink("/tmp/fifo_logger");
 
-    /* crear el FIFO */
-    if (mkfifo("FIFO", 0600)<0) {
-        perror("No puede crearse el FIFO");
-        return(1);
+    if (mkfifo("/tmp/fifo_logger", 0666) < 0) {
+        perror("No puede crearse el FIFO del logger");
+        return 1;
     }
-    /* Abrir el FIFO */
-    if ((fd=open("FIFO", O_RDONLY))<0) {
-        perror("No puede abrirse el FIFO");
-        return(1);
+
+    if ((fd = open("/tmp/fifo_logger", O_RDONLY)) < 0) {
+        perror("No puede abrirse el FIFO del logger");
+        return 1;
     }
-    /* Leer de la FIFO */
-    while (read(fd, buffer, sizeof(buffer))>0) {
-	printf("%s\n",buffer);// X5: Imprimir el texto en la pantalla
+
+    ssize_t n;
+    while ((n = read(fd, buffer, sizeof(buffer) - 1)) > 0) {
+        buffer[n] = '\0';
+        printf("%s\n", buffer);
+        fflush(stdout);
     }
+
     close(fd);
-    unlink("FIFO");
-    return(0);
+    unlink("/tmp/fifo_logger");
+    return 0;
 }

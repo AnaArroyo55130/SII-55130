@@ -15,12 +15,15 @@
 #include "Esfera.h"
 #include "Raqueta.h"
 #include "DatosMemCompartida.h"
+#include <pthread.h>
 
 class CMundo  
 {
 private:
         int fd_estado;
         int fd_teclas;
+	pthread_t thid1;
+
 public:
 	void Init();
 	CMundo();
@@ -30,7 +33,8 @@ public:
 	void OnKeyboardDown(unsigned char key, int x, int y);
 	void OnTimer(int value);
 	void OnDraw();	
-
+	void RecibeComandosJugador();
+	
 	Esfera esfera;
 	std::vector<Plano> paredes;
 	Plano fondo_izq;
@@ -42,6 +46,7 @@ public:
 	int puntos2;
 	int fd_FIFO;
 	DatosMemCompartida *memoria;
+	int fd_logger;
 };
 
 #endif // !defined(AFX_MUNDO_H__9510340A_3D75_485F_93DC_302A43B8039A__INCLUDED_)

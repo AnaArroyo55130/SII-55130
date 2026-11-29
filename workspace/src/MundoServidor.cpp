@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <errno.h>
 
+
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
@@ -31,6 +32,11 @@ CMundo::~CMundo()
   	if (fd_estado >=0) close(fd_estado);
   	if(fd_teclas >=0) close (fd_teclas);
   	unlink("/tmp/fifo_estado");
+  	
+  	if (fd_logger >= 0) {
+    		close(fd_logger);
+    		fd_logger = -1;
+	}
 }
 
 void CMundo::InitGL()
@@ -126,7 +132,7 @@ void CMundo::OnTimer(int value)
 {	
 	
 	// Leer tecla enviada por cliente
-	char tecla_cad[16];
+	/*char tecla_cad[16];
 	if (fd_teclas >= 0) {
 		ssize_t n_leidos = read(fd_teclas, tecla_cad, sizeof(tecla_cad) - 1);
 		if (n_leidos > 0) {
@@ -139,7 +145,8 @@ void CMundo::OnTimer(int value)
 				if (key == 'o') jugador2.velocidad.y = 4;
 			}
 		}
-	}
+	}*/
+	
 	
 	//Mover
 	jugador1.Mueve(0.025f);
@@ -166,7 +173,9 @@ void CMundo::OnTimer(int value)
 		puntos2++;
 		char mensaje[100];
 		sprintf(mensaje, "Jugador 2 marca 1 punto, lleva un total de %d puntos.\n", puntos2);
-		//write(fd_FIFO, mensaje, strlen(mensaje));
+		if (fd_logger >= 0) {
+			write(fd_logger, mensaje, strlen(mensaje));
+		}
 	}
 
 	if(fondo_dcho.Rebota(esfera))
@@ -178,7 +187,9 @@ void CMundo::OnTimer(int value)
 		puntos1++;
 		char mensaje[100];
 		sprintf(mensaje, "Jugador 1 marca 1 punto, lleva un total de %d puntos.\n", puntos1);
-		//write(fd_FIFO, mensaje, strlen(mensaje));
+		if (fd_logger >= 0) {
+			write(fd_logger, mensaje, strlen(mensaje));
+		}
 	}
 	
 	if (puntos1>= 3)
@@ -249,6 +260,13 @@ void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
 	}
 }
 
+void* hilo_comandos(void* d)
+{
+	CMundo* p = (CMundo*)d;
+	p->RecibeComandosJugador();
+	return NULL;
+}
+
 void CMundo::Init()
 {
 	Plano p;
@@ -299,7 +317,34 @@ void CMundo::Init()
 
 	fd_estado = open("/tmp/fifo_estado", O_WRONLY);
 	fd_teclas = open("/tmp/fifo_teclas", O_RDONLY | O_NONBLOCK);
+	
+	pthread_create(&thid1, NULL, hilo_comandos, this);
+	
+	//tuberia logger
+	fd_logger = open("/tmp/fifo_logger", O_WRONLY | O_NONBLOCK);
 
 }
 
+void CMundo::RecibeComandosJugador()
+{
+	while (1) {
+		usleep(10);
+		char cad[100];
+		ssize_t n = read(fd_teclas, cad, sizeof(cad) - 1);
+		if (n > 0) {
+			cad[n] = '\0';
+			unsigned char key;
+			if (sscanf(cad, "%c", &key) == 1) {
+				if (key == 's') jugador1.velocidad.y = -4;
+				if (key == 'w') jugador1.velocidad.y = 4;
+				if (key == 'l') jugador2.velocidad.y = -4;
+				if (key == 'o') jugador2.velocidad.y = 4;
+			}
+		}
+		else if (n == 0) {
+			close(fd_teclas);
+			fd_teclas = open("/tmp/fifo_teclas", O_RDONLY);
+		}
+	}
+}
 

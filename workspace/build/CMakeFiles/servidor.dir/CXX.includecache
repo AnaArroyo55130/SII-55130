@@ -27,6 +27,8 @@ Raqueta.h
 ../include/Raqueta.h
 DatosMemCompartida.h
 ../include/DatosMemCompartida.h
+pthread.h
+-
 
 ../include/Plano.h
 Esfera.h
@@ -79,4 +81,10 @@ cstdio
 -
 errno.h
 -
+
+/home/upm/Ana55130/SII-55130/workspace/src/servidor.cpp
+glut.h
+/home/upm/Ana55130/SII-55130/workspace/src/glut.h
+MundoServidor.h
+/home/upm/Ana55130/SII-55130/workspace/src/MundoServidor.h
 
